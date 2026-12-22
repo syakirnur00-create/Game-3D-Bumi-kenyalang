@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#10251d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bumi Kenyalang">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
 <title>Kereta Menjelajah Bumi Kenyalang</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#86c9e3;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
@@ -171,6 +176,28 @@ for(const x of [mosqueX-12,mosqueX+12]){
 // Waterfront entrance sign near the starting point
 sign(143,18,'KUCHING WATERFRONT',Math.PI/2);
 
+// Animated pedestrians strolling along Kuching Waterfront promenade
+const walkers=[];
+const skinMats=[mat(0xc98f68),mat(0xe0b18a),mat(0x9d684e)];
+const shirtMats=[mat(0x2f78a5),mat(0xd0a33e),mat(0x9d5145),mat(0x477b54),mat(0x665b9a)];
+function makeWalker(x,z,i){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ const shirt=shirtMats[i%shirtMats.length],skin=skinMats[i%skinMats.length],pants=mat(i%2?0x303d50:0x4a4540);
+ const torso=mesh(new THREE.CapsuleGeometry(.34,.72,4,7),shirt,0,1.38,0,g);
+ const head=mesh(new THREE.SphereGeometry(.27,10,8),skin,0,2.12,0,g);
+ const hair=mesh(new THREE.SphereGeometry(.28,10,7,0,Math.PI*2,0,Math.PI/2),mat(0x30251e),0,2.23,0,g);
+ const arms=[],legs=[];
+ for(const side of [-1,1]){
+  const armPivot=new THREE.Group();armPivot.position.set(side*.42,1.72,0);g.add(armPivot);
+  const arm=mesh(new THREE.CapsuleGeometry(.105,.48,3,6),skin,0,-.32,0,armPivot);arms.push(armPivot);
+  const legPivot=new THREE.Group();legPivot.position.set(side*.17,.95,0);g.add(legPivot);
+  mesh(new THREE.CapsuleGeometry(.13,.48,3,6),pants,0,-.32,0,legPivot);legs.push(legPivot);
+ }
+ return {g,arms,legs,phase:i*1.7,baseZ:z,speed:1.2+(i%3)*.22};
+}
+for(let i=0;i<12;i++)walkers.push(makeWalker(146+(i%3)*5,-300+i*52,i));
+
+
 // decorative destination gate
 const gateMat=mat(0xead39a);mesh(new THREE.BoxGeometry(18,.7,.7),gateMat,0,8,-420);mesh(new THREE.BoxGeometry(.7,8,.7),gateMat,-8.5,4,-420);mesh(new THREE.BoxGeometry(.7,8,.7),gateMat,8.5,4,-420);
 // car body with detailed cabin, bumper, lights, wheels
@@ -189,6 +216,14 @@ car.position.set(125,0,35);
 let speed=0,heading=0,started=false;const state={gas:false,brake:false,left:false,right:false};const maxSpeed=40;
 for(const [id,key] of [['gas','gas'],['brake','brake'],['left','left'],['right','right']]){const el=document.getElementById(id);const down=e=>{e.preventDefault();state[key]=true;el.classList.add('pressed')},up=e=>{e.preventDefault();state[key]=false;el.classList.remove('pressed')};el.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,up))}
 function update(dt){
+ const walkTime=performance.now()/1000;
+ for(const w of walkers){
+  const swing=Math.sin(walkTime*4+w.phase)*.48;
+  w.legs[0].rotation.x=swing;w.legs[1].rotation.x=-swing;
+  w.arms[0].rotation.x=-swing*.65;w.arms[1].rotation.x=swing*.65;
+  w.g.position.z+=w.speed*dt;
+  if(w.g.position.z>390)w.g.position.z=-390;
+ }
  if(state.gas)speed=Math.min(maxSpeed,speed+dt*19);else speed*=Math.pow(.987,dt*60);
  if(state.brake)speed=Math.max(-7,speed-dt*35);
  if(Math.abs(speed)>.25){const steer=(state.right?1:0)-(state.left?1:0);heading-=steer*dt*(.8+Math.abs(speed)/22)*(speed>=0?1:-1)}
@@ -206,5 +241,13 @@ document.getElementById('play').onclick=()=>{started=true;document.getElementByI
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='w')state.gas=true;if(e.key==='ArrowDown'||e.key==='s')state.brake=true;if(e.key==='ArrowLeft'||e.key==='a')state.left=true;if(e.key==='ArrowRight'||e.key==='d')state.right=true});
 addEventListener('keyup',e=>{if(e.key==='ArrowUp'||e.key==='w')state.gas=false;if(e.key==='ArrowDown'||e.key==='s')state.brake=false;if(e.key==='ArrowLeft'||e.key==='a')state.left=false;if(e.key==='ArrowRight'||e.key==='d')state.right=false});
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(err => console.log('Offline cache registration:', err));
+  });
+}
 </script>
 </body></html>
