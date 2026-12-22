@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#10251d">
+<title>Kereta Menjelajah Bumi Kenyalang</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#86c9e3;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 5px #10251d}
+.top{position:absolute;top:calc(9px + env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.panel{background:linear-gradient(135deg,#09271edb,#173b2cc9);border:1px solid #ffffff35;border-radius:15px;padding:9px 13px;backdrop-filter:blur(9px);box-shadow:0 6px 20px #001b1233}
+#brand{font-weight:900;font-size:clamp(13px,3.5vw,19px);letter-spacing:.4px}#sub{font-size:10px;opacity:.85;margin-top:2px}
+#stats{text-align:right;font-size:11px;font-weight:750;min-width:112px}#speed{font-size:24px;line-height:1.1;font-weight:900}
+#hint{position:absolute;top:75px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;background:#09271ebd;padding:7px 12px;border-radius:20px;border:1px solid #ffffff2a}
+#controls{position:absolute;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;padding:0 20px;pointer-events:auto}
+.cluster{display:flex;gap:11px;align-items:flex-end}
+button{border:1px solid #ffffff55;color:#fff;background:linear-gradient(145deg,#234d3be8,#0b291fe8);backdrop-filter:blur(8px);font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 6px 16px #00180e55,inset 0 1px #ffffff35}
+.steer{width:70px;height:70px;border-radius:22px;font-size:27px}.pedal{width:76px;height:80px;border-radius:20px;font-size:12px}
+button:active,.pressed{background:linear-gradient(145deg,#f0c15a,#c8862e);color:#1b2a1e;transform:scale(.96)}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(130deg,#09251bc9,#071b20c9);z-index:5;padding:22px}
+#startCard{max-width:400px;text-align:center;color:white;background:linear-gradient(145deg,#143b2beF,#09251df2);border:1px solid #ffffff3d;border-radius:26px;padding:24px 23px;box-shadow:0 22px 70px #0007}
+#startCard h1{font-size:clamp(22px,5vw,30px);line-height:1.08;margin:7px 0 10px}#startCard p{font-size:13px;line-height:1.5;opacity:.9}
+#play{background:linear-gradient(135deg,#f4ce6a,#d99a37);color:#17281d;border:0;border-radius:14px;padding:13px 25px;font-size:15px;margin-top:8px}
+#foot{font-size:10px;opacity:.65;margin-top:13px}
+#rotateNotice{display:none;position:fixed;inset:0;z-index:10;background:#10251d;color:#fff;align-items:center;justify-content:center;text-align:center;padding:28px}
+#rotateNotice .phone{font-size:54px;display:block;margin-bottom:12px;transform:rotate(90deg)}
+@media(orientation:portrait){#rotateNotice{display:flex}}
+@media(orientation:landscape){#hint{top:68px}#controls{padding:0 24px}.steer{width:74px;height:74px}.pedal{width:80px;height:84px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="rotateNotice"><div><span class="phone">📱</span><h2>Pusingkan iPhone</h2><p>Game ini direka untuk paparan melintang. Pusing iPhone ke sisi untuk bermain.</p></div></div>
+<div id="hud">
+ <div class="top"><div class="panel"><div id="brand">🌴 BUMI KENYALANG</div><div id="sub">SARAWAK • OPEN WORLD DRIVE</div></div><div class="panel" id="stats"><div id="speed">0 km/j</div><div id="place">Jalan Kuching</div></div></div>
+ <div id="hint">GAS untuk bergerak · ◀ ▶ untuk membelok</div>
+ <div id="controls"><div class="cluster"><button class="steer" id="left">◀</button><button class="steer" id="right">▶</button></div><div class="cluster"><button class="pedal" id="brake">BREK</button><button class="pedal" id="gas">GAS<br>▲</button></div></div>
+</div>
+<div id="start"><div id="startCard"><div style="font-size:42px">🌅 🚙 🌴</div><h1>Kereta Menjelajah<br>Bumi Kenyalang</h1><p>Terokai jalan raya Sarawak, hutan tropika, rumah panjang dan tebing sungai dalam dunia 3D.</p><button id="play">MULA MENJELAJAH</button><div id="foot">Prototaip 3D untuk telefon • Internet diperlukan</div></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const mount=document.getElementById('game'),scene=new THREE.Scene();
+scene.background=new THREE.Color(0x8acbe5);scene.fog=new THREE.Fog(0x8acbe5,120,430);
+const camera=new THREE.PerspectiveCamera(64,innerWidth/innerHeight,.1,900);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdff6ff,0x47613a,2.0));
+const sun=new THREE.DirectionalLight(0xffe6b6,2.6);sun.position.set(-65,95,55);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;scene.add(sun);
+const mat=(c,r=.88,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const green=mat(0x4b914d),darkGreen=mat(0x205b3b),roadMat=mat(0x30383b),paint=mat(0xd94131,.32,.18),rubber=mat(0x15191b),cream=mat(0xf2e7c7);
+function mesh(geo,material,x,y,z,parent=scene){const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
+const ground=mesh(new THREE.PlaneGeometry(1100,1100),green,0,-.18,0);ground.rotation.x=-Math.PI/2;ground.castShadow=false;
+function flatRoad(x,z,w,h,rot=0){const o=mesh(new THREE.PlaneGeometry(w,h),roadMat,x,.015,z);o.rotation.x=-Math.PI/2;o.rotation.z=rot;return o}
+flatRoad(0,0,16,1000);flatRoad(0,-105,16,220);flatRoad(0,120,16,200);flatRoad(110,55,16,220,Math.PI/2);flatRoad(-115,-155,16,180,Math.PI/2);
+// Road shoulders and edge lines
+for(const x of [-8.25,8.25]){const edge=mesh(new THREE.BoxGeometry(.22,.045,1000),cream,x,.055,0);edge.castShadow=false}
+for(let z=-490;z<500;z+=17){const d=mesh(new THREE.BoxGeometry(.24,.045,8),cream,0,.06,z);d.castShadow=false}
+for(const x of [-210, -190, -170, -150, -130, -110, -90, -70, -50, -30, -10, 10, 30, 50, 70, 90, 110, 130, 150, 170, 190, 210]){const d=mesh(new THREE.BoxGeometry(8,.045,.24),cream,x,.06,55);d.castShadow=false}
+// Far layered hills
+for(let i=0;i<34;i++){const a=i/34*Math.PI*2,r=330+Math.random()*65,h=45+Math.random()*75;
+ const hill=mesh(new THREE.ConeGeometry(40+Math.random()*38,h,7),mat(i%2?0x477d4b:0x356c45),Math.cos(a)*r,h*.42,Math.sin(a)*r);hill.scale.z=1.5;hill.rotation.y=Math.random()*2}
+function tree(x,z,s=1,palm=false){
+ const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
+ mesh(new THREE.CylinderGeometry(.25,.42,4.2,7),mat(0x795237),0,2.1,0,g);
+ if(palm){
+  const top=new THREE.Group();top.position.y=4.2;g.add(top);
+  for(let i=0;i<8;i++){const a=i/8*Math.PI*2;const leaf=mesh(new THREE.ConeGeometry(.34,4.2,5),mat(0x287342),Math.sin(a)*1.55,-.15,Math.cos(a)*1.55,top);leaf.rotation.x=Math.PI/2.6;leaf.rotation.z=-a}
+  mesh(new THREE.SphereGeometry(.6,8,6),mat(0x27653b),0,.15,0,top);
+ }else{
+  for(let j=0;j<3;j++){const crown=mesh(new THREE.ConeGeometry(3.1-j*.35,4.3,7),mat([0x1d5b38,0x2d7542,0x3c8849][j]),0,5+j*1.65,0,g);crown.castShadow=true}
+ }
+}
+for(let i=0;i<310;i++){let x,z;do{x=(Math.random()-.5)*760;z=(Math.random()-.5)*900}while(Math.abs(x)<17&&Math.abs(z)<490);if(Math.abs(z-55)<17&&x>-130&&x<130)continue;tree(x,z,.65+Math.random()*.9,Math.random()<.24)}
+// river and sandy banks
+mesh(new THREE.PlaneGeometry(66,1000),mat(0x328eae,.22,.2),220,-.07,0).rotation.x=-Math.PI/2;
+mesh(new THREE.PlaneGeometry(10,1000),mat(0xc6a16a),182,-.05,0).rotation.x=-Math.PI/2;
+for(let i=0;i<10;i++){const rock=mesh(new THREE.DodecahedronGeometry(1.3+Math.random()*1.5),mat(0x777c68),176,0, -420+i*90);rock.scale.y=.55}
+// houses on stilts
+function longhouse(x,z,rot=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
+ mesh(new THREE.BoxGeometry(18,3.5,7),mat(0xb98250),0,4.2,0,g);
+ const roof=mesh(new THREE.ConeGeometry(10,4,4),mat(0x663b2a),0,8,0,g);roof.rotation.y=Math.PI/4;roof.scale.z=.5;
+ for(let k=0;k<7;k++)mesh(new THREE.CylinderGeometry(.16,.2,4,6),mat(0x62412b),-7.5+k*2.5,2,0,g);
+ for(let k=0;k<5;k++){const win=mesh(new THREE.BoxGeometry(.8,.8,.08),mat(0x273d3a),-6+k*3,4.4,3.56,g)}
+}
+for(let i=0;i<5;i++)longhouse(-58+i*24,-165,Math.PI/2);
+// street lamps around road
+for(let z=-360;z<390;z+=65){for(const side of [-1,1]){const x=side*11;mesh(new THREE.CylinderGeometry(.09,.12,5,6),mat(0x424a4b),x,2.5,z);const arm=mesh(new THREE.BoxGeometry(1.8,.12,.12),mat(0x424a4b),x-side*.8,4.85,z);const bulb=mesh(new THREE.SphereGeometry(.25,8,6),mat(0xffe7a0),x-side*1.55,4.75,z);}}
+function sign(x,z,label,rot=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
+ mesh(new THREE.BoxGeometry(.28,3.4,.28),mat(0x5b432e),0,1.7,0,g);mesh(new THREE.BoxGeometry(8.5,1.5,.35),mat(0x14523a),0,3.25,0,g);
+ const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#fff4d5';ctx.font='bold 54px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,256,65);
+ const t=new THREE.CanvasTexture(c);const face=new THREE.Mesh(new THREE.PlaneGeometry(8.1,1.3),new THREE.MeshBasicMaterial({map:t}));face.position.set(0,3.25,.2);g.add(face)}
+sign(11,-35,'KUCHING');sign(11,-225,'KAMPUNG');sign(112,55,'SUNGAI',Math.PI/2);
+// decorative destination gate
+const gateMat=mat(0xead39a);mesh(new THREE.BoxGeometry(18,.7,.7),gateMat,0,8,-420);mesh(new THREE.BoxGeometry(.7,8,.7),gateMat,-8.5,4,-420);mesh(new THREE.BoxGeometry(.7,8,.7),gateMat,8.5,4,-420);
+// car body with detailed cabin, bumper, lights, wheels
+const car=new THREE.Group();scene.add(car);
+mesh(new THREE.BoxGeometry(2.7,.82,4.8),paint,0,1.05,0,car);
+mesh(new THREE.BoxGeometry(2.15,.92,2.25),mat(0x8dc6d3,.24,.12),0,1.83,-.28,car);
+mesh(new THREE.BoxGeometry(2.45,.25,1.25),paint,0,1.47,1.65,car);
+mesh(new THREE.BoxGeometry(2.55,.25,.28),mat(0x24292a),0,.78,2.42,car);
+mesh(new THREE.BoxGeometry(2.55,.25,.28),mat(0x24292a),0,.78,-2.42,car);
+for(const x of [-1.28,1.28])for(const z of [-1.55,1.55]){
+ const w=mesh(new THREE.CylinderGeometry(.49,.49,.34,16),rubber,x,.62,z,car);w.rotation.z=Math.PI/2;
+ const hub=mesh(new THREE.CylinderGeometry(.23,.23,.36,12),mat(0xaab2b1,.35,.6),x,.62,z,car);hub.rotation.z=Math.PI/2;
+}
+for(const x of [-.85,.85]){mesh(new THREE.BoxGeometry(.48,.2,.08),mat(0xfff0bd),x,1.2,2.44,car);mesh(new THREE.BoxGeometry(.42,.18,.08),mat(0x9d1e20),x,1.18,-2.44,car)}
+car.position.set(0,0,35);
+let speed=0,heading=0,started=false;const state={gas:false,brake:false,left:false,right:false};const maxSpeed=40;
+for(const [id,key] of [['gas','gas'],['brake','brake'],['left','left'],['right','right']]){const el=document.getElementById(id);const down=e=>{e.preventDefault();state[key]=true;el.classList.add('pressed')},up=e=>{e.preventDefault();state[key]=false;el.classList.remove('pressed')};el.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,up))}
+function update(dt){
+ if(state.gas)speed=Math.min(maxSpeed,speed+dt*19);else speed*=Math.pow(.987,dt*60);
+ if(state.brake)speed=Math.max(-7,speed-dt*35);
+ if(Math.abs(speed)>.25){const steer=(state.right?1:0)-(state.left?1:0);heading+=steer*dt*(.8+Math.abs(speed)/22)*(speed>=0?1:-1)}
+ car.rotation.y=heading;car.position.x+=Math.sin(heading)*speed*dt;car.position.z+=Math.cos(heading)*speed*dt;
+ car.position.x=THREE.MathUtils.clamp(car.position.x,-440,440);car.position.z=THREE.MathUtils.clamp(car.position.z,-470,470);
+ const target=new THREE.Vector3(car.position.x-Math.sin(heading)*11,7.3,car.position.z-Math.cos(heading)*11);
+ camera.position.lerp(target,1-Math.pow(.001,dt));camera.lookAt(car.position.x+Math.sin(heading)*9,1.5,car.position.z+Math.cos(heading)*9);
+ document.getElementById('speed').textContent=Math.round(Math.abs(speed)*3.6)+' km/j';
+ const x=car.position.x,z=car.position.z;let place='Jalan Sarawak';
+ if(Math.abs(z-35)<90&&Math.abs(x)<70)place='Kuching';else if(z< -110&&z>-220)place='Kampung';else if(x>155&&x<285)place='Tepi Sungai';else if(z< -360)place='Laluan Borneo';
+ document.getElementById('place').textContent=place;
+}
+let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;if(started)update(dt);renderer.render(scene,camera)}requestAnimationFrame(animate);
+document.getElementById('play').onclick=()=>{started=true;document.getElementById('start').style.display='none'};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='w')state.gas=true;if(e.key==='ArrowDown'||e.key==='s')state.brake=true;if(e.key==='ArrowLeft'||e.key==='a')state.left=true;if(e.key==='ArrowRight'||e.key==='d')state.right=true});
+addEventListener('keyup',e=>{if(e.key==='ArrowUp'||e.key==='w')state.gas=false;if(e.key==='ArrowDown'||e.key==='s')state.brake=false;if(e.key==='ArrowLeft'||e.key==='a')state.left=false;if(e.key==='ArrowRight'||e.key==='d')state.right=false});
+</script>
+</body></html>
