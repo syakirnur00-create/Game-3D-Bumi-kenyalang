@@ -11,7 +11,26 @@
 <link rel="apple-touch-icon" href="./icon-180.png">
 <title>Kereta Menjelajah Bumi Kenyalang</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#86c9e3;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+* {
+  box-sizing: border-box;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+canvas {
+  touch-action: none;
+}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#86c9e3;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
 #game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
 #hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 5px #10251d}
 .top{position:absolute;top:calc(9px + env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
